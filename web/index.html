@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Love Letter — "I love you" in 59 Languages</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <section class="stage-wrap" aria-label="Interactive Love Letter portrait">
+      <canvas id="stage" aria-label="Portrait composed of 'I love you' in 59 languages"></canvas>
+
+      <!-- Top-left subtle mode badge -->
+      <div class="hud-top">
+        <span class="pill status-pill" id="statusPill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="statusText">gathering</span>
+        </span>
+        <div class="hud-actions">
+          <button type="button" class="pill btn-pill" id="tourBtn" title="Toggle auto tour">
+            Auto Tour: On
+          </button>
+          <button type="button" class="pill btn-pill" id="replayBtn" title="Replay intro animation">
+            Replay
+          </button>
+          <button type="button" class="pill btn-pill" id="resetZoomBtn" title="Reset zoom">
+            Full View
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading overlay while fonts & mosaic build -->
+      <div class="loader" id="loader" role="status" aria-live="polite">
+        <div class="loader-ring"></div>
+        <p class="loader-text">Weaving 59 languages into your portrait…</p>
+      </div>
+
+      <!-- Bottom stage nav pills (HOME · PORTRAIT · EYE · LIPS · EARRING · HAIR) -->
+      <nav class="stage-nav" aria-label="Portrait focal points">
+        <button type="button" class="nav-chip active" data-stop="home">HOME</button>
+        <button type="button" class="nav-chip" data-stop="portrait">PORTRAIT</button>
+        <button type="button" class="nav-chip" data-stop="eye">EYE</button>
+        <button type="button" class="nav-chip" data-stop="lips">LIPS</button>
+        <button type="button" class="nav-chip" data-stop="earring">EARRING</button>
+        <button type="button" class="nav-chip" data-stop="hair">HAIR</button>
+      </nav>
+    </section>
+
+    <footer class="caption-bar">
+      <p class="pov-line" id="povCount">POV: I wrote “I LOVE YOU BABBU MA” 5,000+ times…</p>
+      <p class="pov-sub">
+        till the letter became <span class="pink">you</span> <span class="heart" aria-hidden="true">♥</span>
+      </p>
+      <p class="hint">Move mouse or touch &amp; drag anywhere to magnify words · Double-tap or scroll to zoom</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
