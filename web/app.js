@@ -935,7 +935,7 @@
     requestAnimationFrame(render);
   };
   img.onerror = () => {
-    loader.querySelector(".loader-text").textContent = "Could not load photo.jpg";
+    loader.querySelector(".loader-text").textContent = "Could not load photo.png";
   };
-  img.src = "photo.jpg";
+  img.src = "photo.png";
 })();
