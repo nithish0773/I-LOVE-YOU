@@ -508,7 +508,7 @@
   function drawColorRevealAndLens(cwx, cwy, viewX0, viewY0, viewW, viewH, scale, lensStrength, hue) {
     if (lensStrength <= 0.02 || words.length === 0) return;
 
-    const R = Math.min(canvas.width, canvas.height) * 0.11;
+    const R = Math.min(canvas.width, canvas.height) * 0.06;
     const Rw = R / scale;
     const sx = (cwx - viewX0) * scale;
     const sy = (cwy - viewY0) * scale;
@@ -543,7 +543,7 @@
       // Soft radial mask around the mouse/finger
       rctx.globalAlpha = 1.0;
       rctx.globalCompositeOperation = "destination-in";
-      const maskGrad = rctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R * 1.25);
+      const maskGrad = rctx.createRadialGradient(sx, sy, R * 0.15, sx, sy, R);
       maskGrad.addColorStop(0, `rgba(255,255,255,${lensStrength})`);
       maskGrad.addColorStop(0.65, `rgba(255,255,255,${0.88 * lensStrength})`);
       maskGrad.addColorStop(1, "rgba(255,255,255,0)");
@@ -583,7 +583,7 @@
     nearby.sort((a, b) => b.d - a.d);
 
     const [hr, hg, hb] = hsv2rgb(hue, 0.72, 1.0);
-    const Fmax = 1 + 0.85 * lensStrength;
+    const Fmax = 1 + 0.65 * lensStrength;
 
     ctx.save();
     ctx.textAlign = "center";
@@ -632,7 +632,7 @@
 
     // 4) Glowing cursor ring
     ctx.save();
-    const ringR = 7 * (canvas.width / 540);
+    const ringR = 4.5 * (canvas.width / 540);
     ctx.strokeStyle = `rgba(${Math.round(hr * 255)}, ${Math.round(hg * 255)}, ${Math.round(hb * 255)}, ${0.85 * lensStrength})`;
     ctx.lineWidth = Math.max(1.5, canvas.width / 320);
     ctx.beginPath();
