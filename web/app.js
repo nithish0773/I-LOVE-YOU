@@ -145,6 +145,7 @@
   let cloudCanvas = null;
   let bwCanvas = null;
   let colorCanvas = null;
+  let colorPhotoCanvas = null;
   let colorRevealCanvas = null; // offscreen scratch for soft radial colour reveal
 
   const state = {
@@ -250,6 +251,7 @@
     tonedColorSamp.width = sampW;
     tonedColorSamp.height = sampH;
     tonedColorSamp.getContext("2d").putImageData(colorImgData, 0, 0);
+    colorPhotoCanvas = tonedColorSamp;
 
     const tonedBwSamp = document.createElement("canvas");
     tonedBwSamp.width = sampW;
@@ -511,18 +513,39 @@
     const sx = (cwx - viewX0) * scale;
     const sy = (cwy - viewY0) * scale;
 
-    // 1) Reveal full-colour portrait softly inside the lens circle over the B&W base
-    if (colorRevealCanvas) {
+    // 1) Reveal the actual full-colour photo + coloured words softly inside the lens circle
+    if (colorRevealCanvas && colorPhotoCanvas) {
       const rctx = colorRevealCanvas.getContext("2d");
       rctx.clearRect(0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
       rctx.save();
       rctx.imageSmoothingEnabled = true;
       rctx.imageSmoothingQuality = "high";
+
+      // Map world view box (viewX0, viewY0, viewW, viewH) to colorPhotoCanvas coordinates
+      const sxRatio = colorPhotoCanvas.width / worldW;
+      const syRatio = colorPhotoCanvas.height / worldH;
+      rctx.drawImage(
+        colorPhotoCanvas,
+        viewX0 * sxRatio,
+        viewY0 * syRatio,
+        viewW * sxRatio,
+        viewH * syRatio,
+        0,
+        0,
+        colorRevealCanvas.width,
+        colorRevealCanvas.height
+      );
+
+      // Blend coloured word mosaic subtly on top of the colour photo
+      rctx.globalAlpha = 0.45;
       rctx.drawImage(colorCanvas, viewX0, viewY0, viewW, viewH, 0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
+
+      // Soft radial mask around the mouse/finger
+      rctx.globalAlpha = 1.0;
       rctx.globalCompositeOperation = "destination-in";
-      const maskGrad = rctx.createRadialGradient(sx, sy, R * 0.15, sx, sy, R * 1.15);
+      const maskGrad = rctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R * 1.25);
       maskGrad.addColorStop(0, `rgba(255,255,255,${lensStrength})`);
-      maskGrad.addColorStop(0.65, `rgba(255,255,255,${0.85 * lensStrength})`);
+      maskGrad.addColorStop(0.65, `rgba(255,255,255,${0.88 * lensStrength})`);
       maskGrad.addColorStop(1, "rgba(255,255,255,0)");
       rctx.fillStyle = maskGrad;
       rctx.fillRect(0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
@@ -530,18 +553,6 @@
 
       ctx.drawImage(colorRevealCanvas, 0, 0);
     }
-
-    // 2) Subtle dim under magnified words so enlarged colour words stay crisp
-    ctx.save();
-    const dimGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 0.85);
-    dimGrad.addColorStop(0, `rgba(5, 6, 12, ${0.55 * lensStrength})`);
-    dimGrad.addColorStop(0.7, `rgba(5, 6, 12, ${0.25 * lensStrength})`);
-    dimGrad.addColorStop(1, "rgba(5, 6, 12, 0)");
-    ctx.fillStyle = dimGrad;
-    ctx.beginPath();
-    ctx.arc(sx, sy, R * 0.85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     // 3) Collect nearby words & magnify them in their true photo colours
     const minRow = clamp(Math.floor((cwy - Rw - rowH) / rowH), 0, rowBuckets.length - 1);
