@@ -137,16 +137,15 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // World / Mosaic state
-  let worldW = 2400;
-  let worldH = 2400;
-  let rowH = 8;
+  let worldW = 1400;
+  let worldH = 1400;
+  let rowH = 7;
   let words = []; // { cx, cy, w, li, sz, wt, r, g, b, lum, alpha }
   let rowBuckets = [];
   let cloudCanvas = null;
   let bwCanvas = null;
-  let colorCanvas = null;
-  let colorPhotoCanvas = null;
-  let colorRevealCanvas = null; // offscreen scratch for soft radial colour reveal
+  let colorCombinedCanvas = null; // pre-blended colour photo + coloured words
+  let lensScratch = null; // tiny 2R x 2R scratch canvas for soft feathered colour reveal
 
   const state = {
     autoTour: !reducedMotion,
@@ -169,29 +168,26 @@
   };
 
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
-      if (!colorRevealCanvas) colorRevealCanvas = document.createElement("canvas");
-      colorRevealCanvas.width = w;
-      colorRevealCanvas.height = h;
     }
   }
 
   new ResizeObserver(resizeCanvas).observe(canvas);
 
   function buildMosaic(img) {
-    worldH = 2600;
-    worldW = Math.max(600, Math.round((worldH * img.naturalWidth) / img.naturalHeight));
-    rowH = 12;
+    worldH = 1400;
+    worldW = Math.max(400, Math.round((worldH * img.naturalWidth) / img.naturalHeight));
+    rowH = 7;
 
-    // 1) Prepare toned colour & B&W photo canvases at full mosaic resolution
-    const sampW = 900;
-    const sampH = Math.max(150, Math.round((sampW * img.naturalHeight) / img.naturalWidth));
+    // 1) Prepare toned colour & B&W photo canvases
+    const sampW = 600;
+    const sampH = Math.max(120, Math.round((sampW * img.naturalHeight) / img.naturalWidth));
     const sampCanvas = document.createElement("canvas");
     sampCanvas.width = sampW;
     sampCanvas.height = sampH;
@@ -251,7 +247,6 @@
     tonedColorSamp.width = sampW;
     tonedColorSamp.height = sampH;
     tonedColorSamp.getContext("2d").putImageData(colorImgData, 0, 0);
-    colorPhotoCanvas = tonedColorSamp;
 
     const tonedBwSamp = document.createElement("canvas");
     tonedBwSamp.width = sampW;
@@ -366,17 +361,15 @@
     bmctx.drawImage(tonedBwSamp, 0, 0, worldW, worldH);
     bctx.drawImage(bwMasked, 0, 0);
 
-    colorCanvas = document.createElement("canvas");
-    colorCanvas.width = worldW;
-    colorCanvas.height = worldH;
-    const colctx = colorCanvas.getContext("2d", { alpha: false });
+    colorCombinedCanvas = document.createElement("canvas");
+    colorCombinedCanvas.width = worldW;
+    colorCombinedCanvas.height = worldH;
+    const colctx = colorCombinedCanvas.getContext("2d", { alpha: false });
     colctx.fillStyle = "#05060c";
     colctx.fillRect(0, 0, worldW, worldH);
 
-    colctx.save();
-    colctx.globalAlpha = 0.14;
+    // Pre-blend full-colour photo + coloured words once so runtime is zero-cost
     colctx.drawImage(tonedColorSamp, 0, 0, worldW, worldH);
-    colctx.restore();
 
     const colMasked = document.createElement("canvas");
     colMasked.width = worldW;
@@ -385,7 +378,10 @@
     cmctx.drawImage(textMaskCanvas, 0, 0);
     cmctx.globalCompositeOperation = "source-in";
     cmctx.drawImage(tonedColorSamp, 0, 0, worldW, worldH);
+    colctx.save();
+    colctx.globalAlpha = 0.5;
     colctx.drawImage(colMasked, 0, 0);
+    colctx.restore();
 
     const rounded = Math.max(100, Math.round(words.length / 100) * 100);
     povCountEl.textContent = `POV: I wrote “I LOVE YOU BABBU MA” ${rounded.toLocaleString()}+ times…`;
@@ -513,45 +509,35 @@
     const sx = (cwx - viewX0) * scale;
     const sy = (cwy - viewY0) * scale;
 
-    // 1) Reveal the actual full-colour photo + coloured words softly inside the lens circle
-    if (colorRevealCanvas && colorPhotoCanvas) {
-      const rctx = colorRevealCanvas.getContext("2d");
-      rctx.clearRect(0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
+    // 1) Reveal the pre-blended full-colour photo using only a tiny 2R x 2R scratch canvas (super fast)
+    if (colorCombinedCanvas) {
+      const box = Math.max(16, Math.ceil(R * 2));
+      if (!lensScratch) lensScratch = document.createElement("canvas");
+      if (lensScratch.width !== box || lensScratch.height !== box) {
+        lensScratch.width = box;
+        lensScratch.height = box;
+      }
+      const rctx = lensScratch.getContext("2d");
+      rctx.clearRect(0, 0, box, box);
+
+      const dstX = sx - R;
+      const dstY = sy - R;
+      const srcX = viewX0 + dstX / scale;
+      const srcY = viewY0 + dstY / scale;
+      const srcSize = box / scale;
+
       rctx.save();
-      rctx.imageSmoothingEnabled = true;
-      rctx.imageSmoothingQuality = "high";
-
-      // Map world view box (viewX0, viewY0, viewW, viewH) to colorPhotoCanvas coordinates
-      const sxRatio = colorPhotoCanvas.width / worldW;
-      const syRatio = colorPhotoCanvas.height / worldH;
-      rctx.drawImage(
-        colorPhotoCanvas,
-        viewX0 * sxRatio,
-        viewY0 * syRatio,
-        viewW * sxRatio,
-        viewH * syRatio,
-        0,
-        0,
-        colorRevealCanvas.width,
-        colorRevealCanvas.height
-      );
-
-      // Blend coloured word mosaic subtly on top of the colour photo
-      rctx.globalAlpha = 0.45;
-      rctx.drawImage(colorCanvas, viewX0, viewY0, viewW, viewH, 0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
-
-      // Soft radial mask around the mouse/finger
-      rctx.globalAlpha = 1.0;
+      rctx.drawImage(colorCombinedCanvas, srcX, srcY, srcSize, srcSize, 0, 0, box, box);
       rctx.globalCompositeOperation = "destination-in";
-      const maskGrad = rctx.createRadialGradient(sx, sy, R * 0.15, sx, sy, R);
+      const maskGrad = rctx.createRadialGradient(R, R, R * 0.15, R, R, R);
       maskGrad.addColorStop(0, `rgba(255,255,255,${lensStrength})`);
       maskGrad.addColorStop(0.65, `rgba(255,255,255,${0.88 * lensStrength})`);
       maskGrad.addColorStop(1, "rgba(255,255,255,0)");
       rctx.fillStyle = maskGrad;
-      rctx.fillRect(0, 0, colorRevealCanvas.width, colorRevealCanvas.height);
+      rctx.fillRect(0, 0, box, box);
       rctx.restore();
 
-      ctx.drawImage(colorRevealCanvas, 0, 0);
+      ctx.drawImage(lensScratch, dstX, dstY);
     }
 
     // 3) Collect nearby words & magnify them in their true photo colours
@@ -705,7 +691,7 @@
 
   function render(ts) {
     requestAnimationFrame(render);
-    if (!cloudCanvas || !bwCanvas || !colorCanvas) return;
+    if (!cloudCanvas || !bwCanvas || !colorCombinedCanvas) return;
 
     const dt = state.lastTs ? Math.min(0.05, (ts - state.lastTs) / 1000) : 0.016;
     state.lastTs = ts;
@@ -787,7 +773,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = "medium";
 
     // Draw pastel cloud -> crisp B&W portrait
     if (bwMix < 0.99) {
