@@ -213,7 +213,7 @@
 
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-      if (a > 0.05) {
+      if (a > 0.05 && lum > 0.04) {
         // Boost clarity & contrast on the subject so face/eyes/smile are unmistakable
         const sat = 1.25;
         r = clamp(lum + (r - lum) * sat, 0, 1);
@@ -260,7 +260,8 @@
       const sx = clamp(Math.floor((wx / worldW) * sampW), 0, sampW - 1);
       const sy = clamp(Math.floor((wy / worldH) * sampH), 0, sampH - 1);
       const idx = (sy * sampW + sx) * 4;
-      const a = px[idx + 3] / 255;
+      const rawLum = (0.299 * px[idx] + 0.587 * px[idx + 1] + 0.114 * px[idx + 2]) / 255;
+      const a = (px[idx + 3] / 255) > 0.05 && rawLum > 0.04 ? 1 : 0;
       const r = cd[idx] / 255;
       const g = cd[idx + 1] / 255;
       const b = cd[idx + 2] / 255;
@@ -934,7 +935,7 @@
     requestAnimationFrame(render);
   };
   img.onerror = () => {
-    loader.querySelector(".loader-text").textContent = "Could not load photo.png";
+    loader.querySelector(".loader-text").textContent = "Could not load photo.jpg";
   };
-  img.src = "photo.png";
+  img.src = "photo.jpg";
 })();
